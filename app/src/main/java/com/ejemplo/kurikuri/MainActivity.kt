@@ -151,11 +151,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun createSplashView(): View {
-        val background = FrameLayout(this).apply {
+        val splashRoot = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#06070a"))
         }
         val glow = View(this).apply {
-            background = GradientDrawable().apply {
+            this.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 gradientType = GradientDrawable.RADIAL_GRADIENT
                 gradientRadius = dp(145).toFloat()
@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
             }
             alpha = 0.8f
         }
-        background.addView(
+        splashRoot.addView(
             glow,
             FrameLayout.LayoutParams(dp(290), dp(210), Gravity.CENTER).apply {
                 topMargin = -dp(28)
@@ -179,7 +179,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         }
         val light = View(this).apply {
-            background = GradientDrawable().apply {
+            this.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#7dd3fc"))
                 setStroke(dp(2), Color.argb(170, 255, 255, 255))
@@ -224,7 +224,7 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dp(10)
             }
         )
-        background.addView(
+        splashRoot.addView(
             content,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -261,7 +261,7 @@ class MainActivity : AppCompatActivity() {
             }
             start()
         }
-        return background
+        return splashRoot
     }
 
     private fun dismissSplash() {
