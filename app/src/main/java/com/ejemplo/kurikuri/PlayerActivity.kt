@@ -1,12 +1,14 @@
 package com.ejemplo.kurikuri
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -65,6 +67,11 @@ class PlayerActivity : AppCompatActivity() {
             )
         }
 
+        override fun getDefaultVideoPoster(): Bitmap =
+            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.TRANSPARENT)
+            }
+
         override fun onHideCustomView() {
             val view = fullscreenView ?: return
             root.removeView(view)
@@ -107,10 +114,30 @@ class PlayerActivity : AppCompatActivity() {
         updateLanguageButton()
 
         web.setBackgroundColor(Color.BLACK)
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest
+            ): Boolean = shouldBlockNavigation(request.url)
+
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String): Boolean =
+                shouldBlockNavigation(Uri.parse(url))
+
+            private fun shouldBlockNavigation(uri: Uri): Boolean {
+                if (uri.scheme != "http" && uri.scheme != "https") return false
+                val host = uri.host?.lowercase() ?: return true
+                val isAllowed = host == "megaplay.buzz" ||
+                    host.endsWith(".megaplay.buzz") ||
+                    host == "anikotoapi.site" ||
+                    host.endsWith(".anikotoapi.site")
+                return !isAllowed
+            }
+        }
         web.webChromeClient = chromeClient
 
         findViewById<Button>(R.id.back_button).setOnClickListener { finish() }

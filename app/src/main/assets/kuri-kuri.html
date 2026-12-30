@@ -51,52 +51,14 @@
       transition: background 1.2s var(--ease-liquid);
     }
 
-    /* Ambient floating caustic orbs behind glass layers */
-    .caustic-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
+    body.reduce-ambient {
+      background:
+        radial-gradient(ellipse 80% 60% at 18% 8%, rgba(56, 189, 248, 0.07), transparent 60%),
+        radial-gradient(ellipse 70% 55% at 86% 24%, rgba(245, 158, 11, 0.05), transparent 60%),
+        radial-gradient(ellipse 90% 70% at 50% 95%, rgba(99, 102, 241, 0.06), transparent 65%),
+        var(--bg-base);
     }
-    .caustic-orb {
-      position: absolute;
-      border-radius: 9999px;
-      filter: blur(110px);
-      opacity: 0.34;
-      transition: background 1.4s var(--ease-liquid), opacity 0.6s ease;
-      animation: drift 22s ease-in-out infinite alternate;
-    }
-    .caustic-orb.one {
-      width: 44vw;
-      height: 44vw;
-      top: -12vw;
-      left: -8vw;
-      background: var(--accent-1);
-    }
-    .caustic-orb.two {
-      width: 38vw;
-      height: 38vw;
-      bottom: 4vh;
-      right: -10vw;
-      background: var(--accent-2);
-      animation-duration: 27s;
-      animation-delay: -6s;
-    }
-    .caustic-orb.three {
-      width: 30vw;
-      height: 30vw;
-      top: 42vh;
-      left: 34vw;
-      background: #6366f1;
-      opacity: 0.16;
-      animation-duration: 31s;
-      animation-delay: -12s;
-    }
-    body.reduce-ambient .caustic-orb {
-      animation: none;
-      opacity: 0.12;
-    }
+
     body.reduce-motion *,
     body.reduce-motion *::before,
     body.reduce-motion *::after {
@@ -104,23 +66,15 @@
       transition-duration: 0.01ms !important;
     }
 
-    @keyframes drift {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      50% { transform: translate3d(4vw, 3vh, 0) scale(1.08); }
-      100% { transform: translate3d(-3vw, 6vh, 0) scale(0.95); }
-    }
-
     /* Core Liquid Glass Optical Surface */
     .liquid-glass {
       position: relative;
       background: linear-gradient(
         145deg,
-        rgba(255, 255, 255, 0.16) 0%,
-        rgba(255, 255, 255, 0.06) 46%,
-        rgba(255, 255, 255, 0.03) 100%
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.045) 46%,
+        rgba(255, 255, 255, 0.025) 100%
       );
-      backdrop-filter: blur(var(--glass-blur)) saturate(190%) brightness(1.08);
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(190%) brightness(1.08);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow:
         0 18px 46px -14px rgba(0, 0, 0, 0.62),
@@ -137,8 +91,6 @@
         rgba(22, 27, 38, 0.72) 0%,
         rgba(10, 13, 20, 0.80) 100%
       );
-      backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(185%);
-      -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(185%);
       border: 1px solid rgba(255, 255, 255, 0.18);
       box-shadow:
         0 28px 70px -18px rgba(0, 0, 0, 0.82),
@@ -150,13 +102,11 @@
       position: relative;
       background: linear-gradient(
         135deg,
-        rgba(255, 255, 255, 0.19) 0%,
-        rgba(255, 255, 255, 0.07) 55%,
-        rgba(255, 255, 255, 0.11) 100%
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.045) 55%,
+        rgba(255, 255, 255, 0.07) 100%
       );
-      backdrop-filter: blur(var(--glass-blur)) saturate(200%) brightness(1.06);
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(200%) brightness(1.06);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow:
         0 10px 30px -10px rgba(0, 0, 0, 0.55),
         inset 0 1.2px 0 rgba(255, 255, 255, 0.52),
@@ -171,6 +121,12 @@
         0 0 24px -6px var(--accent-glow),
         inset 0 1.5px 0 rgba(255, 255, 255, 0.68),
         inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    header .liquid-pill,
+    #mobile-dock {
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
     }
 
     .liquid-cta-primary {
@@ -231,11 +187,13 @@
       overflow: hidden;
       cursor: pointer;
       transform-style: preserve-3d;
+      content-visibility: auto;
+      contain-intrinsic-size: 200px 300px;
       transition: transform 0.42s var(--ease-liquid), box-shadow 0.42s var(--ease-liquid), border-color 0.35s ease;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.035));
+      border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow:
-        0 18px 36px -18px rgba(0, 0, 0, 0.75),
+        0 14px 32px -18px rgba(0, 0, 0, 0.68),
         inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
     .movie-card:hover {
@@ -345,6 +303,8 @@
     .modal-shell.open {
       opacity: 1;
       pointer-events: auto;
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
     }
     .modal-panel {
       transform: translateY(22px) scale(0.97);
@@ -393,13 +353,6 @@
   </style>
 </head>
 <body class="selection:bg-sky-400/30 selection:text-white">
-
-  <!-- Ambient optical caustic backdrop -->
-  <div class="caustic-layer" aria-hidden="true">
-    <div class="caustic-orb one" id="orb-1"></div>
-    <div class="caustic-orb two" id="orb-2"></div>
-    <div class="caustic-orb three"></div>
-  </div>
 
   <!-- Top Floating Liquid Glass Navigation Bar -->
   <header class="fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
@@ -522,7 +475,7 @@
   </nav>
 
   <!-- Anime Detail Liquid Glass Modal -->
-  <div id="detail-modal" class="modal-shell fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/68 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+  <div id="detail-modal" class="modal-shell fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/68" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <div id="detail-panel" class="modal-panel liquid-glass-dark rounded-[28px] w-full max-w-4xl max-h-[90vh] overflow-y-auto no-scrollbar">
       <!-- Populated dynamically -->
     </div>
@@ -530,7 +483,7 @@
 
   <!-- Fullscreen real-anime player -->
   <div id="player-modal" class="modal-shell fixed inset-0 z-[60] bg-black flex flex-col" role="dialog" aria-modal="true" aria-label="Reproductor de Kuri Kuri">
-    <div id="player-top-bar" class="relative z-30 p-3 sm:p-4 bg-black/75 backdrop-blur-xl border-b border-white/12 flex items-center gap-3">
+    <div id="player-top-bar" class="relative z-30 p-3 sm:p-4 bg-black/75 border-b border-white/12 flex items-center gap-3">
       <button id="player-close-btn" type="button" class="liquid-pill rounded-full px-3.5 py-2 flex items-center gap-2 text-sm font-medium text-white shrink-0">
         <i data-lucide="arrow-left" class="w-4 h-4"></i><span>Volver</span>
       </button>
@@ -544,7 +497,7 @@
   </div>
 
   <!-- Liquid Glass Calibration & Profile Drawer -->
-  <div id="settings-drawer" class="modal-shell fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Calibración Liquid Glass">
+  <div id="settings-drawer" class="modal-shell fixed inset-0 z-50 flex justify-end bg-black/55" role="dialog" aria-modal="true" aria-label="Calibración Liquid Glass">
     <div class="modal-panel liquid-glass-dark w-full max-w-sm h-full p-6 flex flex-col justify-between overflow-y-auto no-scrollbar border-l border-white/20">
       <div class="space-y-6">
         <div class="flex items-center justify-between">
@@ -587,9 +540,9 @@
           <div class="liquid-glass rounded-2xl p-4 space-y-2.5">
             <div class="flex items-center justify-between text-xs">
               <span class="font-medium text-white">Desenfoque óptico</span>
-              <span id="blur-value-label" class="text-white/75 tabular-nums">28px</span>
+              <span id="blur-value-label" class="text-white/75 tabular-nums">14px</span>
             </div>
-            <input id="blur-slider" type="range" min="10" max="44" value="28" class="glass-range w-full" aria-label="Intensidad de desenfoque" />
+            <input id="blur-slider" type="range" min="10" max="44" value="14" class="glass-range w-full" aria-label="Intensidad de desenfoque" />
           </div>
 
           <label class="liquid-glass rounded-2xl p-4 flex items-center justify-between cursor-pointer">
@@ -655,6 +608,7 @@
       const API_PLAYER = 'https://megaplay.buzz/stream';
       const PAGE_SIZE = 50;
       const INITIAL_PAGES = 3;
+      const IMAGE_ERROR_HANDLER = "this.onerror=null;this.style.display='none';this.parentElement.querySelector('[data-image-fallback]')?.classList.remove('hidden')";
       const ACCENT_PALETTES = [
         ['#38bdf8', '#f59e0b'],
         ['#22d3ee', '#ec4899'],
@@ -671,7 +625,7 @@
         myList: [],
         progress: {},
         ratings: {},
-        glassBlur: 28,
+        glassBlur: 14,
         ambientEnabled: true,
         reduceMotion: false
       };
@@ -863,20 +817,31 @@
         if (state.activeModalId === animeId) renderDetailModal(animeId);
       }
 
+      function getAnimeInitials(title) {
+        return String(title || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((word) => Array.from(word)[0])
+          .join('')
+          .toLocaleUpperCase('es') || 'KK';
+      }
+
       function buildPosterCard(anime) {
         const inList = state.myList.includes(anime.id);
         const typeLabel = anime.type === 'movie' ? 'PELÍCULA' : (anime.typeLabel || 'ANIME');
         return `
-          <article class="group relative">
-            <div class="movie-card relative w-full aspect-[2/3] cursor-pointer" data-open-detail="${escapeHtml(anime.id)}" tabindex="0" role="button" aria-label="Ver detalles de ${escapeHtml(anime.title)}">
+          <article class="group relative" data-anime-card>
+            <div class="movie-card relative w-full aspect-[2/3] cursor-pointer" data-open-detail="${escapeHtml(anime.id)}" data-anime-card-target tabindex="0" role="button" aria-label="Ver detalles de ${escapeHtml(anime.title)}">
               ${anime.poster
-                ? `<img src="${escapeHtml(anime.poster)}" alt="${escapeHtml(anime.title)}" class="w-full h-full object-cover" loading="lazy" />`
-                : '<div class="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex items-center justify-center"><i data-lucide="tv" class="w-12 h-12 text-white/30"></i></div>'}
+                ? `<div data-image-fallback class="hidden absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex items-center justify-center"><span class="text-4xl font-black tracking-widest text-white/70">${escapeHtml(getAnimeInitials(anime.title))}</span></div><img src="${escapeHtml(anime.poster)}" alt="${escapeHtml(anime.title)}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="${IMAGE_ERROR_HANDLER}" />`
+                : `<div data-image-fallback class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex items-center justify-center"><span class="text-4xl font-black tracking-widest text-white/70">${escapeHtml(getAnimeInitials(anime.title))}</span></div>`}
               <div class="card-sheen"></div>
               <div class="absolute inset-0 bg-gradient-to-t from-black/92 via-black/22 to-transparent"></div>
               <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 backdrop-blur-md border border-white/25 text-white/95">${escapeHtml(typeLabel)}</span>
-                <button type="button" data-toggle-list="${escapeHtml(anime.id)}" class="w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md border transition-transform hover:scale-110 ${inList ? 'bg-white text-slate-900 border-white' : 'bg-black/45 text-white border-white/25 hover:bg-white/20'}" aria-label="${inList ? 'Quitar de Mi Lista' : 'Añadir a Mi Lista'}">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 border border-white/25 text-white/95">${escapeHtml(typeLabel)}</span>
+                <button type="button" data-toggle-list="${escapeHtml(anime.id)}" class="w-8 h-8 rounded-full flex items-center justify-center bg-black/60 border transition-transform hover:scale-110 ${inList ? 'bg-white text-slate-900 border-white' : 'text-white border-white/25 hover:bg-white/20'}" aria-label="${inList ? 'Quitar de Mi Lista' : 'Añadir a Mi Lista'}">
                   <i data-lucide="${inList ? 'check' : 'plus'}" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -896,8 +861,132 @@
 
       function buildAnimeGrid(items) {
         if (!items.length && !state.liveItems.length && state.liveStatus !== 'ready') return '';
-        if (!items.length) return buildEmptyState('No hay animes para mostrar', 'Prueba con otro título o filtro.');
-        return `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">${items.map(buildPosterCard).join('')}</div>`;
+        if (!items.length) return buildEmptyState('No hay animes para mostrar', 'Prueba con otro título o filtro.', false, true);
+        return `<div id="anime-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">${items.map(buildPosterCard).join('')}</div>`;
+      }
+
+      function getVisibleCatalogItems(items) {
+        let scopedItems = items;
+        if (state.view === 'movies') scopedItems = items.filter((anime) => anime.type === 'movie');
+        else if (state.view === 'series') scopedItems = items.filter((anime) => anime.type === 'series');
+        else if (state.view === 'mylist') scopedItems = items.filter((anime) => state.myList.includes(anime.id));
+        return sortItems(getFilteredCatalog(scopedItems));
+      }
+
+      function bindAppendedCard(card) {
+        const openTarget = card.querySelector('[data-open-detail]');
+        openTarget?.addEventListener('click', (event) => {
+          if (event.target.closest('[data-toggle-list]')) return;
+          openDetailModal(openTarget.dataset.openDetail);
+        });
+        openTarget?.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openDetailModal(openTarget.dataset.openDetail);
+          }
+        });
+        card.querySelector('[data-toggle-list]')?.addEventListener('click', (event) => {
+          toggleMyList(event.currentTarget.dataset.toggleList, event);
+        });
+        if (!state.reduceMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          card.querySelector('.movie-card')?.addEventListener('pointermove', (event) => {
+            const target = event.currentTarget;
+            const rect = target.getBoundingClientRect();
+            target.style.setProperty('--mx', `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+            target.style.setProperty('--my', `${(((event.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+          });
+        }
+      }
+
+      function appendAnimeCards(items) {
+        const visibleItems = getVisibleCatalogItems(items);
+        if (!visibleItems.length) return;
+
+        let grid = document.getElementById('anime-grid');
+        if (!grid) {
+          const emptyState = document.querySelector('[data-catalog-empty]');
+          if (!emptyState) return;
+          grid = document.createElement('div');
+          grid.id = 'anime-grid';
+          grid.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5';
+          emptyState.replaceWith(grid);
+        }
+
+        const fragment = document.createDocumentFragment();
+        const newCards = [];
+        visibleItems.forEach((anime) => {
+          const template = document.createElement('template');
+          template.innerHTML = buildPosterCard(anime).trim();
+          const card = template.content.firstElementChild;
+          if (!card) return;
+          newCards.push(card);
+          fragment.appendChild(card);
+        });
+        grid.appendChild(fragment);
+        newCards.forEach(bindAppendedCard);
+        if (window.lucide) newCards.forEach((card) => window.lucide.createIcons({ root: card }));
+      }
+
+      function refreshCatalogShell(refreshGenres = false) {
+        const status = document.getElementById('catalog-status');
+        if (status) {
+          status.innerHTML = state.liveItems.length ? buildCatalogStatus() : '';
+          status.querySelectorAll('[data-retry-catalog]').forEach((button) => {
+            button.addEventListener('click', retryCatalog);
+          });
+        }
+
+        const genreBar = document.getElementById('genre-filter-bar');
+        if (refreshGenres && genreBar) {
+          genreBar.innerHTML = buildGenreBar();
+          bindGenreFilters(genreBar);
+        }
+
+        const exploreGenres = document.getElementById('explore-genres');
+        if (refreshGenres && exploreGenres) {
+          exploreGenres.innerHTML = buildExploreGenreGrid();
+          bindGenreFilters(exploreGenres);
+        }
+
+        const count = document.getElementById('catalog-count');
+        if (count) {
+          if (state.view === 'home') {
+            count.textContent = `${state.liveItems.length}${state.liveHasMore ? '+' : ''} títulos cargados`;
+          } else if (state.view === 'mylist') {
+            count.textContent = `${getVisibleCatalogItems(state.liveItems).length} animes guardados por ${state.profileName}`;
+          } else {
+            count.textContent = `${getVisibleCatalogItems(state.liveItems).length} animes encontrados`;
+          }
+        }
+
+        const loadMoreContainer = document.getElementById('load-more-container');
+        const loadMoreButton = loadMoreContainer?.querySelector('[data-load-more]');
+        if (loadMoreContainer && loadMoreButton) {
+          loadMoreButton.disabled = state.liveLoading;
+          loadMoreButton.textContent = state.liveLoading ? 'Cargando animes…' : 'Cargar más animes';
+          loadMoreContainer.hidden = !state.liveHasMore && !state.liveLoading;
+        }
+        updateNavUI();
+      }
+
+      function bindGenreFilters(container) {
+        container.querySelectorAll('[data-genre]').forEach((button) => {
+          button.addEventListener('click', () => {
+            state.selectedGenre = button.dataset.genre || 'Todo';
+            renderApp();
+          });
+        });
+      }
+
+      function buildExploreGenreGrid() {
+        const genres = [...new Set(state.liveItems.flatMap((anime) => anime.genres))]
+          .sort((a, b) => a.localeCompare(b, 'es'));
+        return genres.map((genre) => `
+          <button type="button" data-genre="${escapeHtml(genre)}" class="movie-card aspect-[16/7] p-4 flex items-end text-left">
+            <div class="absolute inset-0 bg-gradient-to-br from-sky-900/75 via-indigo-950/70 to-black/90"></div>
+            <span class="relative z-10 text-sm font-bold text-white">${escapeHtml(genre)}</span>
+          </button>
+        `).join('');
       }
 
       function buildCatalogStatus() {
@@ -953,9 +1042,13 @@
           `;
         }
         setThemeFromAnime(featured);
+        const heroImage = featured.backdrop || featured.poster;
         return `
           <section class="relative min-h-[66vh] flex items-end overflow-hidden pt-28 pb-12">
-            <div class="hero-backdrop">${featured.backdrop || featured.poster ? `<img src="${escapeHtml(featured.backdrop || featured.poster)}" alt="" class="w-full h-full object-cover object-center" />` : ''}</div>
+            <div class="hero-backdrop">
+              <div data-image-fallback class="${heroImage ? 'hidden' : ''} absolute inset-0 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 flex items-center justify-center"><span class="text-8xl font-black text-white/10">${escapeHtml(getAnimeInitials(featured.title))}</span></div>
+              ${heroImage ? `<img src="${escapeHtml(heroImage)}" alt="" class="w-full h-full object-cover object-center" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="${IMAGE_ERROR_HANDLER}" />` : ''}
+            </div>
             <div class="absolute inset-0 hero-vignette"></div>
             <div class="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-8 pb-3 space-y-5">
               <span class="liquid-pill rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white inline-flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Destacado · Anikoto</span>
@@ -978,17 +1071,17 @@
         return `
           ${buildHeroSection()}
           <div class="max-w-[1440px] mx-auto px-4 sm:px-8 pt-6 pb-12 space-y-7">
-            ${buildGenreBar()}
+            <div id="genre-filter-bar">${buildGenreBar()}</div>
             <section class="space-y-5" id="anime-catalog-section">
               <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 class="text-xl sm:text-2xl font-bold text-white">Animes reales</h2>
-                  <p class="text-xs text-white/60">${state.liveItems.length}${state.liveHasMore ? '+' : ''} títulos cargados</p>
+                  <p id="catalog-count" class="text-xs text-white/60">${state.liveItems.length}${state.liveHasMore ? '+' : ''} títulos cargados</p>
                 </div>
               </div>
-              ${state.liveItems.length ? buildCatalogStatus() : ''}
+              <div id="catalog-status">${state.liveItems.length ? buildCatalogStatus() : ''}</div>
               ${buildAnimeGrid(items)}
-              ${buildLoadMoreButton()}
+              <div id="load-more-container">${buildLoadMoreButton()}</div>
             </section>
           </div>
         `;
@@ -1000,7 +1093,7 @@
         return `
           <div class="max-w-[1440px] mx-auto px-4 sm:px-8 pt-24 sm:pt-28 pb-12 space-y-6">
             <div class="liquid-glass rounded-[28px] p-5 sm:p-7 flex flex-wrap items-end justify-between gap-4">
-              <div><h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">${escapeHtml(heading)}</h1><p class="text-sm text-white/70">${items.length} animes encontrados</p></div>
+              <div><h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">${escapeHtml(heading)}</h1><p id="catalog-count" class="text-sm text-white/70">${items.length} animes encontrados</p></div>
               <select id="sort-select" class="liquid-pill rounded-full px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900/80 border border-white/25 outline-none cursor-pointer">
                 <option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>Más recientes</option>
                 <option value="rating" ${state.sortBy === 'rating' ? 'selected' : ''}>Mejor puntuación</option>
@@ -1008,26 +1101,23 @@
                 <option value="year" ${state.sortBy === 'year' ? 'selected' : ''}>Año</option>
               </select>
             </div>
-            ${buildGenreBar()}
-            ${buildCatalogStatus()}
+            <div id="genre-filter-bar">${buildGenreBar()}</div>
+            <div id="catalog-status">${buildCatalogStatus()}</div>
             ${buildAnimeGrid(items)}
-            ${buildLoadMoreButton()}
+            <div id="load-more-container">${buildLoadMoreButton()}</div>
           </div>
         `;
       }
 
       function renderExploreView() {
-        const genres = [...new Set(state.liveItems.flatMap((anime) => anime.genres))].sort((a, b) => a.localeCompare(b, 'es'));
         const items = sortItems(getFilteredCatalog());
         return `
           <div class="max-w-[1440px] mx-auto px-4 sm:px-8 pt-24 sm:pt-28 pb-12 space-y-8">
             <div class="space-y-2"><h1 class="text-3xl sm:text-4xl font-black text-white">Explorar animes</h1><p class="text-sm text-white/70">Filtra el catálogo real por los géneros de Anikoto.</p></div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                ${genres.length ? genres.map((genre) => `<button type="button" data-genre="${escapeHtml(genre)}" class="movie-card aspect-[16/7] p-4 flex items-end text-left"><div class="absolute inset-0 bg-gradient-to-br from-sky-900/75 via-indigo-950/70 to-black/90"></div><span class="relative z-10 text-sm font-bold text-white">${escapeHtml(genre)}</span></button>`).join('') : ''}
-            </div>
-              ${buildCatalogStatus()}
+            <div id="explore-genres" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">${buildExploreGenreGrid()}</div>
+            <div id="catalog-status">${buildCatalogStatus()}</div>
             ${buildAnimeGrid(items)}
-            ${buildLoadMoreButton()}
+            <div id="load-more-container">${buildLoadMoreButton()}</div>
           </div>
         `;
       }
@@ -1038,19 +1128,19 @@
         return `
           <div class="max-w-[1440px] mx-auto px-4 sm:px-8 pt-24 sm:pt-28 pb-12 space-y-6">
             <div class="liquid-glass rounded-[28px] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div><h1 class="text-3xl sm:text-4xl font-black text-white">Mi Lista</h1><p class="text-sm text-white/70">${items.length} animes guardados por ${escapeHtml(state.profileName)}</p></div>
+              <div><h1 class="text-3xl sm:text-4xl font-black text-white">Mi Lista</h1><p id="catalog-count" class="text-sm text-white/70">${items.length} animes guardados por ${escapeHtml(state.profileName)}</p></div>
               ${state.myList.length ? '<button type="button" id="clear-list-btn" class="liquid-pill rounded-full px-4 py-2 text-xs font-semibold text-white">Vaciar lista</button>' : ''}
             </div>
-            ${buildCatalogStatus()}
+            <div id="catalog-status">${buildCatalogStatus()}</div>
             ${buildAnimeGrid(items)}
-            ${buildLoadMoreButton()}
+            <div id="load-more-container">${buildLoadMoreButton()}</div>
           </div>
         `;
       }
 
-      function buildEmptyState(title, description, showExploreBtn = false) {
+      function buildEmptyState(title, description, showExploreBtn = false, catalogEmpty = false) {
         return `
-          <div class="liquid-glass rounded-[28px] p-12 text-center space-y-4">
+          <div ${catalogEmpty ? 'data-catalog-empty' : ''} class="liquid-glass rounded-[28px] p-12 text-center space-y-4">
             <div class="w-14 h-14 mx-auto rounded-full bg-white/10 border border-white/25 flex items-center justify-center text-white/80">
               <i data-lucide="tv" class="w-6 h-6"></i>
             </div>
@@ -1178,8 +1268,8 @@
           });
         }
 
-        // Specular sheen tracking on movie cards
-        if (!state.reduceMotion) {
+        // Specular sheen tracking is limited to precise pointers.
+        if (!state.reduceMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
           document.querySelectorAll('.movie-card').forEach((card) => {
             card.addEventListener('pointermove', (e) => {
               const rect = card.getBoundingClientRect();
@@ -1251,28 +1341,32 @@
 
       async function loadLiveCatalog(page = state.livePage + 1) {
         if (state.liveLoading || !state.liveHasMore) return false;
+        const isIncrementalLoad = state.livePage > 0 || state.liveItems.length > 0;
         state.liveLoading = true;
         state.liveStatus = state.liveItems.length ? 'ready' : 'loading';
         state.liveError = '';
-        renderApp();
+        if (isIncrementalLoad) refreshCatalogShell();
+        else renderApp();
 
         try {
           const payload = await requestCatalogPage(page);
           const rows = Array.isArray(payload?.data) ? payload.data : [];
           const seen = new Set(state.liveItems.map((anime) => anime.id));
+          const newItems = [];
           rows.forEach((item) => {
             const anime = normalizeAnime(item, state.liveItems.length);
             if (anime && !seen.has(anime.id)) {
               seen.add(anime.id);
               state.liveItems.push(anime);
+              newItems.push(anime);
             }
           });
           state.livePage = page;
           state.liveHasMore = rows.length >= PAGE_SIZE;
           state.liveStatus = 'ready';
           state.liveError = '';
+          if (isIncrementalLoad) appendAnimeCards(newItems);
           if (state.liveItems[0]) setThemeFromAnime(state.liveItems[0]);
-          updateNavUI();
           return true;
         } catch (error) {
           state.liveError = error?.message || 'Error al cargar el catálogo';
@@ -1280,7 +1374,8 @@
           return false;
         } finally {
           state.liveLoading = false;
-          renderApp();
+          if (isIncrementalLoad) refreshCatalogShell(true);
+          else renderApp();
         }
       }
 
@@ -1455,11 +1550,12 @@
         }
         panel.innerHTML = `
           <div class="relative overflow-hidden rounded-t-[28px] min-h-[220px] sm:min-h-[280px]">
-            ${backdrop ? `<img src="${escapeHtml(backdrop)}" alt="" class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45" />` : ''}
+            <div data-image-fallback class="${backdrop ? 'hidden' : ''} absolute inset-0 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 flex items-center justify-center"><span class="text-8xl font-black text-white/10">${escapeHtml(getAnimeInitials(title))}</span></div>
+            ${backdrop ? `<img src="${escapeHtml(backdrop)}" alt="" class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="${IMAGE_ERROR_HANDLER}" />` : ''}
             <div class="absolute inset-0 bg-gradient-to-r from-[#080b12]/95 via-[#080b12]/75 to-[#080b12]/55"></div>
             <button id="detail-close-btn" type="button" class="absolute top-4 right-4 z-10 liquid-pill w-10 h-10 rounded-full flex items-center justify-center text-white" aria-label="Cerrar ficha"><i data-lucide="x" class="w-5 h-5"></i></button>
             <div class="relative z-[1] flex items-end gap-5 p-5 sm:p-8 min-h-[220px] sm:min-h-[280px]">
-              ${poster ? `<img src="${escapeHtml(poster)}" alt="Portada de ${escapeHtml(title)}" class="w-28 sm:w-40 aspect-[2/3] rounded-2xl object-cover shadow-2xl border border-white/25 shrink-0" />` : '<div class="w-28 sm:w-40 aspect-[2/3] rounded-2xl bg-white/10 border border-white/20 shrink-0"></div>'}
+              ${poster ? `<div class="relative w-28 sm:w-40 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/25 shrink-0"><div data-image-fallback class="hidden absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex items-center justify-center"><span class="text-3xl font-black text-white/70">${escapeHtml(getAnimeInitials(title))}</span></div><img src="${escapeHtml(poster)}" alt="Portada de ${escapeHtml(title)}" class="w-full h-full object-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="${IMAGE_ERROR_HANDLER}" /></div>` : `<div class="w-28 sm:w-40 aspect-[2/3] rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 border border-white/20 shrink-0 flex items-center justify-center"><span class="text-3xl font-black text-white/70">${escapeHtml(getAnimeInitials(title))}</span></div>`}
               <div class="space-y-3 min-w-0 pb-1">
                 <div class="flex flex-wrap items-center gap-2"><span class="liquid-pill rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Anime</span>${Number.isFinite(score) && score ? `<span class="text-amber-300 text-sm font-bold">★ ${score.toFixed(1)}</span>` : ''}<span class="text-xs text-white/65">${episodes.length ? `${episodes.length} episodios` : ''}</span></div>
                 <h2 id="detail-title" class="text-2xl sm:text-4xl font-black text-white leading-tight">${escapeHtml(title)}</h2>
