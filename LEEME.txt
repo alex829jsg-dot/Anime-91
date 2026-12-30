@@ -1,0 +1,5 @@
+Archivos listos para subir a Anime-91:
+- app/src/main/assets/intro.gif (tu animacion GIF de entrada)
+- app/src/main/res/drawable/splash_bg.jpg (fondo vertical de entrada)
+- app/src/main/res/drawable/ic_logo_kurikuri.png (logo 512x512)
+- app/src/main/res/mipmap-*/ic_launcher.png e ic_launcher_round.png (iconos Android en todos los tamanos)
