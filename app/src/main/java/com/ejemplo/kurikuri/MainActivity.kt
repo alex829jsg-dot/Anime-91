@@ -17,21 +17,28 @@ class MainActivity : AppCompatActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
+        fun openPlayer(seriesId: String?, aniId: String?, title: String?, ep: String?, lang: String?) {
+            launchPlayer(seriesId, aniId, title, ep, lang)
+        }
+
+        @JavascriptInterface
         fun openPlayer(seriesId: String?, aniId: String?, title: String?) {
-            launchPlayer(seriesId, aniId, title)
+            launchPlayer(seriesId, aniId, title, null, null)
         }
 
         @JavascriptInterface
         fun openPlayer(aniId: String?, title: String?) {
-            launchPlayer(null, aniId, title)
+            launchPlayer(null, aniId, title, null, null)
         }
 
-        private fun launchPlayer(seriesId: String?, aniId: String?, title: String?) {
+        private fun launchPlayer(seriesId: String?, aniId: String?, title: String?, ep: String?, lang: String?) {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, PlayerActivity::class.java).apply {
                     putExtra("seriesId", seriesId.orEmpty())
                     putExtra("aniId", aniId.orEmpty())
                     putExtra("title", title.orEmpty())
+                    putExtra("ep", ep?.takeIf { it.isNotBlank() } ?: "1")
+                    putExtra("lang", lang?.takeIf { it == "sub" || it == "dub" } ?: "sub")
                 }
                 startActivity(intent)
             }
@@ -42,7 +49,7 @@ class MainActivity : AppCompatActivity() {
             val safePage = if (page < 1) 1 else page
             Thread {
                 val result = runCatching {
-                    Api.getJson("/recent-anime?page=$safePage&per_page=20")
+                    Api.getJson("/recent-anime?page=$safePage&per_page=50")
                 }
                 runOnUiThread {
                     val ok = result.isSuccess
@@ -50,6 +57,24 @@ class MainActivity : AppCompatActivity() {
                     val escaped = JSONObject.quote(payload)
                     web.evaluateJavascript(
                         "window.__onNativeCatalog && window.__onNativeCatalog($ok, $escaped);",
+                        null
+                    )
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun fetchSeries(seriesId: String) {
+            Thread {
+                val result = runCatching {
+                    Api.getJson("/series/$seriesId")
+                }
+                runOnUiThread {
+                    val ok = result.isSuccess
+                    val payload = result.getOrElse { it.message ?: "Error de conexión" }
+                    val escaped = JSONObject.quote(payload)
+                    web.evaluateJavascript(
+                        "window.__onNativeSeries && window.__onNativeSeries($ok, $escaped);",
                         null
                     )
                 }
