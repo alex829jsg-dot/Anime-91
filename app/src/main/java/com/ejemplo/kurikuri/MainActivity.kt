@@ -1,25 +1,26 @@
 package com.ejemplo.kurikuri
 
 import android.annotation.SuppressLint
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
+import android.util.Log
 import android.view.View
-import android.view.animation.DecelerateInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
@@ -29,10 +30,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private var splashView: View? = null
-    private var splashDismissed = false
+    private var mainPageFinished = false
+    private var minimumSplashElapsed = false
+    private var splashRemovalStarted = false
     private val splashHandler = Handler(Looper.getMainLooper())
-    private var splashTimeout: Runnable? = null
-    private var splashPulse: ValueAnimator? = null
+    private var animatedSplash: AnimatedImageDrawable? = null
+    private val minimumSplashTask = Runnable {
+        minimumSplashElapsed = true
+        dismissSplashIfReady()
+    }
+    private val maximumSplashTask = Runnable { dismissSplashIfReady(force = true) }
 
     inner class AndroidBridge {
         @JavascriptInterface
@@ -105,15 +112,15 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.parseColor("#06070a")
-        window.navigationBarColor = Color.parseColor("#06070a")
+        window.statusBarColor = Color.parseColor("#0D0F14")
+        window.navigationBarColor = Color.parseColor("#0D0F14")
         root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#06070a"))
+            setBackgroundColor(Color.parseColor("#0D0F14"))
         }
 
         web = WebView(this).apply {
             id = R.id.web
-            setBackgroundColor(Color.parseColor("#06070a"))
+            setBackgroundColor(Color.parseColor("#0D0F14"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
@@ -121,7 +128,8 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    dismissSplash()
+                    mainPageFinished = true
+                    dismissSplashIfReady()
                 }
             }
             webChromeClient = WebChromeClient()
@@ -145,133 +153,141 @@ class MainActivity : AppCompatActivity() {
             )
         }
         setContentView(root)
-        splashTimeout = Runnable { dismissSplash() }
-        splashTimeout?.let { splashHandler.postDelayed(it, 3_000) }
+        splashHandler.postDelayed(minimumSplashTask, MINIMUM_SPLASH_DURATION_MS)
+        splashHandler.postDelayed(maximumSplashTask, MAXIMUM_SPLASH_DURATION_MS)
+        animatedSplash?.start()
         web.loadUrl("file:///android_asset/kuri-kuri.html")
     }
 
     private fun createSplashView(): View {
         val splashRoot = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#06070a"))
+            setBackgroundColor(Color.parseColor("#0D0F14"))
         }
-        val glow = View(this).apply {
-            this.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                gradientType = GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = dp(145).toFloat()
-                colors = intArrayOf(
-                    Color.argb(72, 56, 189, 248),
-                    Color.argb(28, 139, 92, 246),
-                    Color.TRANSPARENT
+        loadSplashBackground()?.let { drawable ->
+            splashRoot.addView(
+                ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageDrawable(drawable)
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
                 )
-            }
-            alpha = 0.8f
-        }
-        splashRoot.addView(
-            glow,
-            FrameLayout.LayoutParams(dp(290), dp(210), Gravity.CENTER).apply {
-                topMargin = -dp(28)
-            }
-        )
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        val light = View(this).apply {
-            this.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#7dd3fc"))
-                setStroke(dp(2), Color.argb(170, 255, 255, 255))
-            }
-            alpha = 0f
-            scaleX = 0.86f
-            scaleY = 0.86f
-            translationY = dp(8).toFloat()
-        }
-        content.addView(
-            light,
-            LinearLayout.LayoutParams(dp(18), dp(18)).apply {
-                bottomMargin = dp(18)
-            }
-        )
-        val title = TextView(this).apply {
-            text = "Kuri Kuri"
-            textSize = 38f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            alpha = 0f
-            scaleX = 0.86f
-            scaleY = 0.86f
-            translationY = dp(10).toFloat()
-        }
-        content.addView(title)
-        val subtitle = TextView(this).apply {
-            text = "CINE & ANIME"
-            textSize = 11f
-            letterSpacing = 0.28f
-            setTextColor(Color.parseColor("#cbd5e1"))
-            gravity = Gravity.CENTER
-            alpha = 0f
-        }
-        content.addView(
-            subtitle,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(10)
-            }
-        )
-        splashRoot.addView(
-            content,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
             )
-        )
-
-        AnimatorSet().apply {
-            playTogether(
-                ObjectAnimator.ofFloat(title, View.ALPHA, 0f, 1f),
-                ObjectAnimator.ofFloat(title, View.SCALE_X, 0.86f, 1f),
-                ObjectAnimator.ofFloat(title, View.SCALE_Y, 0.86f, 1f),
-                ObjectAnimator.ofFloat(title, View.TRANSLATION_Y, dp(10).toFloat(), 0f),
-                ObjectAnimator.ofFloat(light, View.ALPHA, 0f, 1f),
-                ObjectAnimator.ofFloat(light, View.SCALE_X, 0.86f, 1f),
-                ObjectAnimator.ofFloat(light, View.SCALE_Y, 0.86f, 1f),
-                ObjectAnimator.ofFloat(light, View.TRANSLATION_Y, dp(8).toFloat(), 0f),
-                ObjectAnimator.ofFloat(subtitle, View.ALPHA, 0f, 1f)
-            )
-            duration = 650
-            interpolator = DecelerateInterpolator()
-            start()
         }
-        splashPulse = ValueAnimator.ofFloat(0.55f, 1f).apply {
-            duration = 1_350
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { animator ->
-                val pulse = animator.animatedValue as Float
-                glow.alpha = pulse * 0.8f
-                glow.scaleX = 0.92f + pulse * 0.08f
-                glow.scaleY = 0.92f + pulse * 0.08f
-            }
-            start()
+
+        val splashContent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            createAnimatedImageView()
+        } else {
+            createLegacySplashWebView()
+        }
+        if (splashContent != null) {
+            splashRoot.addView(
+                splashContent,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        } else {
+            splashRoot.addView(
+                TextView(this).apply {
+                    text = "Kuri Kuri"
+                    textSize = 36f
+                    setTextColor(Color.WHITE)
+                    typeface = android.graphics.Typeface.create(
+                        "sans-serif",
+                        android.graphics.Typeface.BOLD
+                    )
+                    gravity = android.view.Gravity.CENTER
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
         }
         return splashRoot
     }
 
-    private fun dismissSplash() {
-        if (splashDismissed) return
-        splashDismissed = true
-        splashTimeout?.let(splashHandler::removeCallbacks)
-        splashPulse?.cancel()
+    private fun createAnimatedImageView(): ImageView? {
+        val drawable = try {
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(assets, "intro.gif"))
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo cargar assets/intro.gif", error)
+            return null
+        }
+        if (drawable is AnimatedImageDrawable) {
+            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            animatedSplash = drawable
+        }
+        return ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageDrawable(drawable)
+        }
+    }
+
+    private fun createLegacySplashWebView(): WebView? {
+        try {
+            assets.open("intro.gif").use { }
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo abrir assets/intro.gif para el splash", error)
+            return null
+        }
+        return WebView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
+            settings.allowFileAccess = true
+            loadDataWithBaseURL(
+                "file:///android_asset/",
+                """
+                    <!doctype html>
+                    <html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+                    <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent}
+                    img{display:block;width:100%;height:100%;object-fit:contain}</style></head>
+                    <body><img src="intro.gif" onerror="this.style.display='none'"></body></html>
+                """.trimIndent(),
+                "text/html",
+                "UTF-8",
+                null
+            )
+        }
+    }
+
+    private fun loadSplashBackground(): Drawable? {
+        val resourceId = resources.getIdentifier("splash_bg", "drawable", packageName)
+        if (resourceId != 0) return getDrawable(resourceId)
+        return try {
+            val bitmap = assets.open("splash_bg.jpg").use { BitmapFactory.decodeStream(it) }
+            if (bitmap == null) {
+                Log.w(TAG, "No se encontró una imagen válida para el fondo del splash")
+                null
+            } else {
+                BitmapDrawable(resources, bitmap)
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "No se encontró splash_bg.jpg; se usará el fondo sólido", error)
+            GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#111827"), Color.parseColor("#0D0F14"))
+            )
+        }
+    }
+
+    private fun dismissSplashIfReady(force: Boolean = false) {
+        if (splashRemovalStarted || (!force && (!minimumSplashElapsed || !mainPageFinished))) return
+        splashRemovalStarted = true
+        splashHandler.removeCallbacks(minimumSplashTask)
+        splashHandler.removeCallbacks(maximumSplashTask)
+        animatedSplash?.stop()
         splashView?.animate()
             ?.alpha(0f)
-            ?.setDuration(450)
+            ?.setDuration(400)
             ?.withEndAction {
                 splashView?.let(root::removeView)
                 splashView = null
@@ -279,7 +295,12 @@ class MainActivity : AppCompatActivity() {
             ?.start()
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    override fun onDestroy() {
+        splashHandler.removeCallbacks(minimumSplashTask)
+        splashHandler.removeCallbacks(maximumSplashTask)
+        animatedSplash?.stop()
+        super.onDestroy()
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -288,5 +309,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             super.onBackPressed()
         }
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
+        private const val MINIMUM_SPLASH_DURATION_MS = 2_200L
+        private const val MAXIMUM_SPLASH_DURATION_MS = 4_500L
     }
 }

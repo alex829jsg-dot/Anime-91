@@ -1,12 +1,19 @@
 package com.ejemplo.kurikuri
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -18,6 +25,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,6 +45,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var controlsBar: View
     private lateinit var languageButton: Button
     private lateinit var episodesButton: Button
+    private lateinit var controlsToggle: Button
 
     private var seriesId = ""
     private var aniId = ""
@@ -45,6 +56,9 @@ class PlayerActivity : AppCompatActivity() {
     private var episodes: List<JSONObject> = emptyList()
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var controlsVisible = true
+    private val controlsHandler = Handler(Looper.getMainLooper())
+    private val hideControlsTask = Runnable { hideControlsIfAllowed() }
 
     private val chromeClient = object : WebChromeClient() {
         override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
@@ -52,10 +66,12 @@ class PlayerActivity : AppCompatActivity() {
                 callback?.onCustomViewHidden()
                 return
             }
+            controlsHandler.removeCallbacks(hideControlsTask)
             fullscreenView = view
             fullscreenCallback = callback
             topBar.visibility = View.GONE
             controlsBar.visibility = View.GONE
+            controlsToggle.visibility = View.GONE
             episodePanel.visibility = View.GONE
             statusView.visibility = View.GONE
             root.addView(
@@ -76,10 +92,9 @@ class PlayerActivity : AppCompatActivity() {
             val view = fullscreenView ?: return
             root.removeView(view)
             fullscreenView = null
-            topBar.visibility = View.VISIBLE
-            controlsBar.visibility = View.VISIBLE
             fullscreenCallback?.onCustomViewHidden()
             fullscreenCallback = null
+            showControls()
         }
     }
 
@@ -88,6 +103,18 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(5, 6, 8)
         window.navigationBarColor = Color.rgb(5, 6, 8)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
 
         seriesId = intent.getStringExtra("seriesId").orEmpty()
         aniId = intent.getStringExtra("aniId").orEmpty()
@@ -108,6 +135,7 @@ class PlayerActivity : AppCompatActivity() {
         controlsBar = findViewById(R.id.episode_controls)
         languageButton = findViewById(R.id.language_button)
         episodesButton = findViewById(R.id.episodes_button)
+        controlsToggle = findViewById(R.id.toggle_controls)
 
         titleView.text = seriesTitle.ifBlank { "Reproductor" }
         episodeInput.setText(requestedEpisode.toString())
@@ -139,30 +167,67 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         web.webChromeClient = chromeClient
+        web.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) showControls()
+            false
+        }
 
-        findViewById<Button>(R.id.back_button).setOnClickListener { finish() }
-        findViewById<Button>(R.id.previous_episode).setOnClickListener { moveEpisode(-1) }
-        findViewById<Button>(R.id.next_episode).setOnClickListener { moveEpisode(1) }
+        findViewById<Button>(R.id.back_button).setOnClickListener {
+            showControls()
+            finish()
+        }
+        findViewById<Button>(R.id.previous_episode).setOnClickListener {
+            showControls()
+            moveEpisode(-1)
+        }
+        findViewById<Button>(R.id.next_episode).setOnClickListener {
+            showControls()
+            moveEpisode(1)
+        }
         findViewById<Button>(R.id.go_episode).setOnClickListener {
+            showControls()
             val number = episodeInput.text.toString().toIntOrNull()
             if (number == null || number < 1) {
                 showStatus("Escribe un número de episodio válido")
             } else {
+                hideEpisodeKeyboard()
                 playEpisode(number)
             }
         }
         languageButton.setOnClickListener {
+            showControls()
             language = if (language == "sub") "dub" else "sub"
             updateLanguageButton()
             if (currentEpisodeIndex >= 0) playEpisode(episodeNumber(currentEpisodeIndex))
         }
         episodesButton.setOnClickListener {
+            showControls()
             val visible = episodePanel.visibility != View.VISIBLE
             episodePanel.visibility = if (visible) View.VISIBLE else View.GONE
             episodesButton.text = if (visible) "Cerrar" else "Episodios"
+            if (visible) controlsHandler.removeCallbacks(hideControlsTask) else scheduleControlsHide()
+        }
+        controlsToggle.setOnClickListener {
+            if (controlsVisible) hideControls() else showControls()
+        }
+        episodeInput.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) showControls() else scheduleControlsHide()
+        }
+        topBar.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) showControls()
+            false
+        }
+        controlsBar.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) showControls()
+            false
+        }
+        episodePanel.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) showControls()
+            false
         }
 
         loadSeries()
+        showControls()
     }
 
     private fun loadSeries() {
@@ -240,10 +305,10 @@ class PlayerActivity : AppCompatActivity() {
             <!doctype html>
             <html>
             <head>
-                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
                 <style>
-                    html, body { width: 100%; height: 100%; margin: 0; background: #000; overflow: hidden; }
-                    iframe { display: block; width: 100%; height: 100%; border: 0; }
+                    html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                    iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#000}
                 </style>
             </head>
             <body>
@@ -255,12 +320,12 @@ class PlayerActivity : AppCompatActivity() {
         """.trimIndent()
         statusView.visibility = View.GONE
         web.loadDataWithBaseURL("https://anikotoapi.site/", iframeHtml, "text/html", "UTF-8", null)
+        scheduleControlsHide()
     }
 
     private fun populateEpisodeGrid() {
         episodeGrid.removeAllViews()
-        val rowSize = 4
-        episodes.indices.chunked(rowSize).forEach { rowIndices ->
+        episodes.indices.chunked(4).forEach { rowIndices ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
@@ -276,6 +341,7 @@ class PlayerActivity : AppCompatActivity() {
                     setOnClickListener {
                         episodePanel.visibility = View.GONE
                         episodesButton.text = "Episodios"
+                        hideEpisodeKeyboard()
                         playEpisode(number)
                     }
                 }
@@ -341,9 +407,62 @@ class PlayerActivity : AppCompatActivity() {
     private fun showStatus(message: String) {
         statusView.text = message
         statusView.visibility = View.VISIBLE
+        showControls()
+    }
+
+    private fun showControls() {
+        if (fullscreenView != null) return
+        controlsHandler.removeCallbacks(hideControlsTask)
+        controlsVisible = true
+        topBar.animate().cancel()
+        controlsBar.animate().cancel()
+        topBar.visibility = View.VISIBLE
+        controlsBar.visibility = View.VISIBLE
+        controlsToggle.visibility = View.VISIBLE
+        topBar.animate().alpha(1f).setDuration(CONTROLS_FADE_DURATION_MS).start()
+        controlsBar.animate().alpha(1f).setDuration(CONTROLS_FADE_DURATION_MS).start()
+        controlsToggle.text = "⌃"
+        scheduleControlsHide()
+    }
+
+    private fun scheduleControlsHide() {
+        controlsHandler.removeCallbacks(hideControlsTask)
+        if (episodePanel.visibility != View.VISIBLE && !episodeInput.hasFocus() && fullscreenView == null) {
+            controlsHandler.postDelayed(hideControlsTask, CONTROLS_HIDE_DELAY_MS)
+        }
+    }
+
+    private fun hideControlsIfAllowed() {
+        if (episodePanel.visibility == View.VISIBLE || episodeInput.hasFocus() || fullscreenView != null) return
+        hideControls()
+    }
+
+    private fun hideControls() {
+        controlsHandler.removeCallbacks(hideControlsTask)
+        controlsVisible = false
+        topBar.animate().cancel()
+        controlsBar.animate().cancel()
+        topBar.animate().alpha(0f).setDuration(CONTROLS_FADE_DURATION_MS).withEndAction {
+            if (!controlsVisible) topBar.visibility = View.GONE
+        }.start()
+        controlsBar.animate().alpha(0f).setDuration(CONTROLS_FADE_DURATION_MS).withEndAction {
+            if (!controlsVisible) controlsBar.visibility = View.GONE
+        }.start()
+        controlsToggle.text = "⋯"
+    }
+
+    private fun hideEpisodeKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(episodeInput.windowToken, 0)
+        episodeInput.clearFocus()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        controlsHandler.removeCallbacks(hideControlsTask)
+        super.onDestroy()
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -352,8 +471,14 @@ class PlayerActivity : AppCompatActivity() {
             episodePanel.visibility == View.VISIBLE -> {
                 episodePanel.visibility = View.GONE
                 episodesButton.text = "Episodios"
+                scheduleControlsHide()
             }
             else -> super.onBackPressed()
         }
+    }
+
+    companion object {
+        private const val CONTROLS_HIDE_DELAY_MS = 3_500L
+        private const val CONTROLS_FADE_DURATION_MS = 250L
     }
 }
