@@ -21,7 +21,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 
@@ -191,15 +190,10 @@ class MainActivity : AppCompatActivity() {
             )
         } else {
             splashRoot.addView(
-                TextView(this).apply {
-                    text = "Kuri Kuri"
-                    textSize = 36f
-                    setTextColor(Color.WHITE)
-                    typeface = android.graphics.Typeface.create(
-                        "sans-serif",
-                        android.graphics.Typeface.BOLD
-                    )
-                    gravity = android.view.Gravity.CENTER
+                ImageView(this).apply {
+                    contentDescription = "Kuri Kuri"
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageResource(R.drawable.ic_logo_kurikuri)
                 },
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
