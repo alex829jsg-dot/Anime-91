@@ -1847,13 +1847,14 @@
         });
         document.querySelectorAll('[data-live-play]').forEach((el) => {
           el.addEventListener('click', () => {
+            const seriesId = el.dataset.seriesId || '';
             const aniId = el.dataset.aniId || '';
             const title = el.dataset.title || '';
-            if (!aniId || aniId === 'null') {
+            if ((!seriesId || seriesId === 'null') && (!aniId || aniId === 'null')) {
               showToast('Este título no tiene enlace de reproducción disponible', 'alert-circle');
               return;
             }
-            openLivePlayer(aniId, title);
+            openLivePlayer(seriesId, aniId, title);
           });
         });
 
@@ -1993,11 +1994,12 @@
           }
           const data = Array.isArray(payload?.data) ? payload.data : [];
           state.liveItems = data.map((item, idx) => {
+            const rawSeriesId = item?.id == null ? '' : String(item.id).trim();
             const rawAniId = item?.ani_id == null ? '' : String(item.ani_id).trim();
             const rawScore = item?.score == null ? '' : String(item.score).trim();
             const palette = ACCENT_PALETTES[idx % ACCENT_PALETTES.length];
             return {
-              id: String(item?.id ?? `live-${state.livePage}-${idx}`),
+              id: rawSeriesId === 'null' ? '' : rawSeriesId,
               title: String(item?.title ?? 'Sin título'),
               aniId: rawAniId === 'null' ? '' : rawAniId,
               score: rawScore === 'null' ? '' : rawScore,
@@ -2051,12 +2053,13 @@
           bodyHtml = `
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               ${state.liveItems.map((item, idx) => {
-                const hasLink = Boolean(item.aniId);
+                const hasLink = Boolean(item.id || item.aniId);
                 const fallbackPoster = CATALOG[idx % CATALOG.length].poster;
                 const imgSrc = item.poster || fallbackPoster;
                 return `
                   <article
                     data-live-play="true"
+                    data-series-id="${escapeHtml(item.id)}"
                     data-ani-id="${escapeHtml(item.aniId)}"
                     data-title="${escapeHtml(item.title)}"
                     class="movie-card aspect-[2/3] ${hasLink ? 'cursor-pointer' : 'opacity-75 cursor-not-allowed'}"
@@ -2118,14 +2121,18 @@
         `;
       }
 
-      function openLivePlayer(aniId, title) {
-        if (!aniId) return;
+      function openLivePlayer(seriesId, aniId, title) {
+        if (!seriesId && !aniId) return;
         if (window.AndroidBridge && typeof window.AndroidBridge.openPlayer === 'function') {
-          window.AndroidBridge.openPlayer(String(aniId), String(title || 'Reproductor'));
+          window.AndroidBridge.openPlayer(
+            String(seriesId || ''),
+            String(aniId || ''),
+            String(title || 'Reproductor')
+          );
           return;
         }
-        state.playerMovieId = `live:${aniId}`;
-        state.playerAniId = aniId;
+        state.playerMovieId = `live:${seriesId || aniId}`;
+        state.playerAniId = aniId || seriesId;
         state.playerTitle = title;
         state.playerPlaying = false;
         state.playerEpisode = '1';

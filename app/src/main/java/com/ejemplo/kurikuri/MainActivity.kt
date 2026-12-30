@@ -17,12 +17,21 @@ class MainActivity : AppCompatActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun openPlayer(aniId: String, title: String) {
-            if (aniId.isBlank() || aniId == "null") return
+        fun openPlayer(seriesId: String?, aniId: String?, title: String?) {
+            launchPlayer(seriesId, aniId, title)
+        }
+
+        @JavascriptInterface
+        fun openPlayer(aniId: String?, title: String?) {
+            launchPlayer(null, aniId, title)
+        }
+
+        private fun launchPlayer(seriesId: String?, aniId: String?, title: String?) {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, PlayerActivity::class.java).apply {
-                    putExtra("aniId", aniId)
-                    putExtra("title", title)
+                    putExtra("seriesId", seriesId.orEmpty())
+                    putExtra("aniId", aniId.orEmpty())
+                    putExtra("title", title.orEmpty())
                 }
                 startActivity(intent)
             }
