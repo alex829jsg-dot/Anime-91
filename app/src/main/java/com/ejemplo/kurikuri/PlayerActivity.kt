@@ -174,8 +174,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun playEpisode(number: Int) {
-        val index = episodes.indexOfFirst { episodeNumber(it) == number }
-            .takeIf { it >= 0 }
+        val index = episodes.indices.firstOrNull { episodeNumber(it) == number }
             ?: (number - 1).takeIf { it in episodes.indices }
         if (index == null) {
             web.loadUrl("about:blank")
