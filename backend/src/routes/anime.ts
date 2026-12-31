@@ -4,6 +4,8 @@ import { db } from "../server/db.js";
 import { catalogo, episodes, sourceMap } from "../db/schema.js";
 import { asc, eq } from "drizzle-orm";
 import { cached } from "../server/cache.js";
+import { providers } from "../server/providers/providers.js";
+import { env } from "../server/env.js";
 
 const idSchema = z.object({ id: z.string().trim().min(1).max(180) });
 
@@ -41,10 +43,33 @@ export async function animeRoutes(app: FastifyInstance): Promise<void> {
     const parsed = idSchema.safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: "no_encontrado" });
     const animeId = await resolveAnimeId(parsed.data.id);
-    if (!animeId) return reply.code(404).send({ error: "no_encontrado" });
-    const rows = await cached("anime-episodes:" + animeId, 300, () =>
-      db.select().from(episodes).where(eq(episodes.animeId, animeId)).orderBy(asc(episodes.numero))
-    );
-    return { episodios: rows.map(e => ({ id: e.id, numero: e.numero, titulo: e.titulo, duracion: e.duracion, thumbnail: e.thumbnail })) };
+    if (animeId) {
+      const rows = await cached("anime-episodes:" + animeId, 300, () =>
+        db.select().from(episodes).where(eq(episodes.animeId, animeId)).orderBy(asc(episodes.numero))
+      );
+      return { episodios: rows.map(e => ({ id: e.id, numero: e.numero, titulo: e.titulo, duracion: e.duracion, thumbnail: e.thumbnail })) };
+    }
+
+    // Provider fallback: the configured upstream must be owned or licensed by the operator.
+    const provider = providers[0];
+    if (!provider) return reply.code(404).send({ error: "no_encontrado" });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), env.PROVIDER_TIMEOUT_MS);
+    try {
+      const anime = await provider.info(parsed.data.id, controller.signal);
+      if (!anime) return reply.code(404).send({ error: "no_encontrado" });
+      const remoteEpisodes = await provider.episodes(anime.slug, controller.signal);
+      return {
+        episodios: remoteEpisodes.map(e => ({
+          id: provider.key + ":" + e.slug,
+          numero: e.number,
+          titulo: e.title,
+          duracion: e.duration ?? null,
+          thumbnail: e.thumbnail ?? null
+        }))
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   });
 }
