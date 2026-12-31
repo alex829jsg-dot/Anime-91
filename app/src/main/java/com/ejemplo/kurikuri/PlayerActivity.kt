@@ -180,7 +180,7 @@ class PlayerActivity : AppCompatActivity() {
         showStatus("Cargando episodios…")
         Thread {
             try {
-                val response = JSONObject(Api.getJson("/api/anime/${android.net.Uri.encode(seriesId)}/episodios"))
+                val response = JSONObject(Api.getContentJson("/api/anime/${android.net.Uri.encode(seriesId)}/episodios"))
                 val array = response.optJSONArray("episodios") ?: JSONArray()
                 val loaded = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 runOnUiThread {
@@ -227,7 +227,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         Thread {
             try {
-                val response = JSONObject(Api.getJson("/api/episodio/${android.net.Uri.encode(episodeId)}/fuentes"))
+                val response = JSONObject(Api.getContentJson("/api/episodio/${android.net.Uri.encode(episodeId)}/fuentes"))
                 val array = response.optJSONArray("fuentes") ?: JSONArray()
                 val loadedSources = (0 until array.length()).mapNotNull { i ->
                     val item = array.optJSONObject(i) ?: return@mapNotNull null
