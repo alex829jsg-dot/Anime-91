@@ -25,6 +25,9 @@ await app.register(rateLimit, { max: 60, timeWindow: "1 minute" });
 // Every application API route is protected. Keep /health public for deployment probes.
 app.addHook("onRequest", async (request, reply) => {
   if (!request.url.startsWith("/api/")) return;
+  // Mobile clients cannot keep a shared API secret. Public GET endpoints are read-only;
+  // rate limiting and strict media-origin allowlists protect the playback surface.
+  if (request.method === "GET" || request.method === "HEAD") return;
 
   const supplied = request.headers["x-internal-api-key"];
   if (typeof supplied !== "string") {
