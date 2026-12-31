@@ -5,7 +5,7 @@ import java.net.URL
 
 object Api {
     const val BASE = "https://anikotoapi.site"
-    val CONTENT_BASE: String = BuildConfig.CONTENT_API_BASE_URL.trimEnd('/')
+    val CONTENT_BASE: String = BuildConfig.CONTENT_API_BASE_URL.trim().trimEnd('/')
 
     private const val TIMEOUT_MS = 15000
     private const val USER_AGENT =
@@ -13,7 +13,14 @@ object Api {
 
     fun getJson(path: String): String = requestJson(BASE, path)
 
-    fun getContentJson(path: String): String = requestJson(CONTENT_BASE, path)
+    fun getContentJson(path: String): String {
+        if (CONTENT_BASE.isBlank()) {
+            throw IllegalStateException(
+                "Backend de Kuri Kuri sin configurar. Define CONTENT_API_BASE_URL con la URL pública del backend."
+            )
+        }
+        return requestJson(CONTENT_BASE, path)
+    }
 
     private fun requestJson(base: String, path: String): String {
         val connection = URL(base.trimEnd('/') + "/" + path.trimStart('/'))
