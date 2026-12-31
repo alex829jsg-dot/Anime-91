@@ -1,40 +1,36 @@
 package com.ejemplo.kurikuri
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import org.json.JSONArray
 import org.json.JSONObject
 
 class PlayerActivity : AppCompatActivity() {
 
-    private lateinit var root: FrameLayout
-    private lateinit var web: WebView
+    private lateinit var playerView: PlayerView
     private lateinit var titleView: TextView
     private lateinit var episodeLabel: TextView
     private lateinit var episodeInput: EditText
@@ -44,65 +40,43 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var topBar: View
     private lateinit var controlsBar: View
     private lateinit var languageButton: Button
+    private lateinit var sourceButton: Button
     private lateinit var episodesButton: Button
     private lateinit var controlsToggle: Button
 
+    private var player: ExoPlayer? = null
     private var seriesId = ""
-    private var aniId = ""
     private var seriesTitle = ""
     private var language = "sub"
     private var requestedEpisode = 1
     private var currentEpisodeIndex = -1
     private var episodes: List<JSONObject> = emptyList()
-    private var fullscreenView: View? = null
-    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var sources: List<PlaybackSource> = emptyList()
     private var controlsVisible = true
+    private var selectedSource: PlaybackSource? = null
     private val controlsHandler = Handler(Looper.getMainLooper())
     private val hideControlsTask = Runnable { hideControlsIfAllowed() }
-
-    private val chromeClient = object : WebChromeClient() {
-        override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-            if (view == null || fullscreenView != null) {
-                callback?.onCustomViewHidden()
-                return
-            }
-            controlsHandler.removeCallbacks(hideControlsTask)
-            fullscreenView = view
-            fullscreenCallback = callback
-            topBar.visibility = View.GONE
-            controlsBar.visibility = View.GONE
-            controlsToggle.visibility = View.GONE
-            episodePanel.visibility = View.GONE
-            statusView.visibility = View.GONE
-            root.addView(
-                view,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-
-        override fun getDefaultVideoPoster(): Bitmap =
-            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(Color.TRANSPARENT)
-            }
-
-        override fun onHideCustomView() {
-            val view = fullscreenView ?: return
-            root.removeView(view)
-            fullscreenView = null
-            fullscreenCallback?.onCustomViewHidden()
-            fullscreenCallback = null
-            showControls()
+    private val progressTask = object : Runnable {
+        override fun run() {
+            saveProgress()
+            controlsHandler.postDelayed(this, PROGRESS_SAVE_INTERVAL_MS)
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private data class PlaybackSource(
+        val id: String,
+        val url: String,
+        val audio: String,
+        val quality: String
+    ) {
+        val label: String get() = "${audio.uppercase()} · $quality"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(5, 6, 8)
         window.navigationBarColor = Color.rgb(5, 6, 8)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
@@ -111,20 +85,20 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
 
         seriesId = intent.getStringExtra("seriesId").orEmpty()
-        aniId = intent.getStringExtra("aniId").orEmpty()
-        seriesTitle = intent.getStringExtra("title").orEmpty().ifBlank { aniId }
+        seriesTitle = intent.getStringExtra("title").orEmpty().ifBlank { "Kuri Kuri" }
         requestedEpisode = intent.getStringExtra("ep")?.toIntOrNull()?.takeIf { it > 0 } ?: 1
-        language = intent.getStringExtra("lang")?.takeIf { it == "sub" || it == "dub" } ?: "sub"
+        language = when (intent.getStringExtra("lang")) {
+            "lat", "dub" -> "lat"
+            else -> "sub"
+        }
 
         setContentView(R.layout.activity_player)
-        root = findViewById(R.id.root)
-        web = findViewById(R.id.web)
+        playerView = findViewById(R.id.player_view)
         titleView = findViewById(R.id.player_title)
         episodeLabel = findViewById(R.id.current_episode)
         episodeInput = findViewById(R.id.episode_input)
@@ -134,127 +108,89 @@ class PlayerActivity : AppCompatActivity() {
         topBar = findViewById(R.id.player_top_bar)
         controlsBar = findViewById(R.id.episode_controls)
         languageButton = findViewById(R.id.language_button)
+        sourceButton = findViewById(R.id.source_button)
         episodesButton = findViewById(R.id.episodes_button)
         controlsToggle = findViewById(R.id.toggle_controls)
 
-        titleView.text = seriesTitle.ifBlank { "Reproductor" }
+        titleView.text = seriesTitle
         episodeInput.setText(requestedEpisode.toString())
         updateLanguageButton()
+        playerView.setKeepContentOnPlayerReset(true)
+        playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
 
-        web.setBackgroundColor(Color.BLACK)
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.settings.mediaPlaybackRequiresUserGesture = false
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest
-            ): Boolean = shouldBlockNavigation(request.url)
+        player = ExoPlayer.Builder(this).build().also { exo ->
+            playerView.player = exo
+            exo.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    when (playbackState) {
+                        Player.STATE_BUFFERING -> showStatus("Cargando vídeo…")
+                        Player.STATE_READY -> statusView.visibility = View.GONE
+                        Player.STATE_ENDED -> {
+                            saveProgress(clear = true)
+                            moveEpisode(1)
+                        }
+                    }
+                }
 
-            @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(view: WebView?, url: String): Boolean =
-                shouldBlockNavigation(Uri.parse(url))
-
-            private fun shouldBlockNavigation(uri: Uri): Boolean {
-                if (uri.scheme != "http" && uri.scheme != "https") return false
-                val host = uri.host?.lowercase() ?: return true
-                val isAllowed = host == "megaplay.buzz" ||
-                    host.endsWith(".megaplay.buzz") ||
-                    host == "anikotoapi.site" ||
-                    host.endsWith(".anikotoapi.site")
-                return !isAllowed
-            }
-        }
-        web.webChromeClient = chromeClient
-        web.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN) showControls()
-            false
+                override fun onPlayerError(error: PlaybackException) {
+                    showStatus("No se pudo reproducir esta fuente. Prueba otro servidor.")
+                }
+            })
         }
 
-        findViewById<Button>(R.id.back_button).setOnClickListener {
-            showControls()
-            finish()
-        }
-        findViewById<Button>(R.id.previous_episode).setOnClickListener {
-            showControls()
-            moveEpisode(-1)
-        }
-        findViewById<Button>(R.id.next_episode).setOnClickListener {
-            showControls()
-            moveEpisode(1)
-        }
+        findViewById<Button>(R.id.back_button).setOnClickListener { finish() }
+        findViewById<Button>(R.id.previous_episode).setOnClickListener { moveEpisode(-1) }
+        findViewById<Button>(R.id.next_episode).setOnClickListener { moveEpisode(1) }
         findViewById<Button>(R.id.go_episode).setOnClickListener {
-            showControls()
             val number = episodeInput.text.toString().toIntOrNull()
-            if (number == null || number < 1) {
-                showStatus("Escribe un número de episodio válido")
-            } else {
+            if (number == null || number < 1) showStatus("Escribe un número de episodio válido")
+            else {
                 hideEpisodeKeyboard()
                 playEpisode(number)
             }
         }
         languageButton.setOnClickListener {
-            showControls()
-            language = if (language == "sub") "dub" else "sub"
+            language = if (language == "sub") "lat" else "sub"
             updateLanguageButton()
             if (currentEpisodeIndex >= 0) playEpisode(episodeNumber(currentEpisodeIndex))
         }
+        sourceButton.setOnClickListener { showSourcePicker() }
         episodesButton.setOnClickListener {
-            showControls()
             val visible = episodePanel.visibility != View.VISIBLE
             episodePanel.visibility = if (visible) View.VISIBLE else View.GONE
             episodesButton.text = if (visible) "Cerrar" else "Episodios"
             if (visible) controlsHandler.removeCallbacks(hideControlsTask) else scheduleControlsHide()
         }
-        controlsToggle.setOnClickListener {
-            if (controlsVisible) hideControls() else showControls()
-        }
+        controlsToggle.setOnClickListener { if (controlsVisible) hideControls() else showControls() }
+        playerView.setOnClickListener { showControls() }
         episodeInput.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) showControls() else scheduleControlsHide()
         }
-        topBar.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN) showControls()
-            false
-        }
-        controlsBar.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN) showControls()
-            false
-        }
-        episodePanel.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN) showControls()
-            false
-        }
 
-        loadSeries()
+        controlsHandler.post(progressTask)
+        loadEpisodes()
         showControls()
     }
 
-    private fun loadSeries() {
+    private fun loadEpisodes() {
         if (seriesId.isBlank() || seriesId == "null") {
-            showStatus("No se recibió el ID de la serie")
+            showStatus("No se recibió el identificador del anime")
             return
         }
-
         showStatus("Cargando episodios…")
         Thread {
             try {
-                val response = JSONObject(Api.getJson("/series/${Uri.encode(seriesId)}"))
-                val data = response.optJSONObject("data")
-                val nestedSeries = data?.optJSONObject("series") ?: response.optJSONObject("series")
-                val episodeArray = response.optJSONArray("episodes")
-                    ?: data?.optJSONArray("episodes")
-                    ?: nestedSeries?.optJSONArray("episodes")
-                    ?: JSONArray()
-                val loadedEpisodes = (0 until episodeArray.length())
-                    .mapNotNull { episodeArray.optJSONObject(it) }
+                val response = JSONObject(Api.getJson("/api/anime/${android.net.Uri.encode(seriesId)}/episodios"))
+                val array = response.optJSONArray("episodios") ?: JSONArray()
+                val loaded = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 runOnUiThread {
-                    episodes = loadedEpisodes
-                    if (episodes.isEmpty()) {
-                        showStatus("La serie no tiene episodios disponibles")
-                    } else {
+                    episodes = loaded
+                    if (episodes.isEmpty()) showStatus("No hay episodios disponibles en el catálogo")
+                    else {
                         populateEpisodeGrid()
-                        playEpisode(requestedEpisode)
+                        val saved = getPreferences(MODE_PRIVATE)
+                            .getInt(progressKey(episodeIdForNumber(requestedEpisode)), 0)
+                        playEpisode(requestedEpisode, saved.toLong() * 1000L)
                     }
                 }
             } catch (error: Exception) {
@@ -265,71 +201,107 @@ class PlayerActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun playEpisode(number: Int) {
+    private fun playEpisode(number: Int, resumePositionMs: Long? = null) {
         val index = episodes.indices.firstOrNull { episodeNumber(it) == number }
             ?: (number - 1).takeIf { it in episodes.indices }
         if (index == null) {
-            web.loadUrl("about:blank")
             showStatus("Episodio $number no disponible")
             return
         }
-
         currentEpisodeIndex = index
         val episode = episodes[index]
         val selectedNumber = episodeNumber(index)
         episodeInput.setText(selectedNumber.toString())
         episodeLabel.text = "Ep $selectedNumber"
         updateEpisodeSelection()
+        selectedSource = null
+        sources = emptyList()
+        sourceButton.text = "Servidor"
+        player?.stop()
 
-        val embedUrl = episode.optJSONObject("embed_url")
-            ?.optString(language)
-            .orEmpty()
-            .takeUnless { it.isBlank() || it == "null" }
-        val embedId = episode.optString("episode_embed_id")
-            .takeUnless { it.isBlank() || it == "null" }
-        val playerUrl = embedUrl ?: embedId?.let {
-            "${Api.PLAYER}/s-2/${Uri.encode(it)}/$language"
-        }
-        if (playerUrl.isNullOrBlank()) {
-            web.loadUrl("about:blank")
-            showStatus("No hay reproducción ${language.uppercase()} para el episodio $selectedNumber")
+        showStatus("Buscando fuentes · episodio $selectedNumber…")
+        val episodeId = episode.optString("id")
+        if (episodeId.isBlank()) {
+            showStatus("El episodio no tiene un identificador válido en la API")
             return
         }
+        Thread {
+            try {
+                val response = JSONObject(Api.getJson("/api/episodio/${android.net.Uri.encode(episodeId)}/fuentes"))
+                val array = response.optJSONArray("fuentes") ?: JSONArray()
+                val loadedSources = (0 until array.length()).mapNotNull { i ->
+                    val item = array.optJSONObject(i) ?: return@mapNotNull null
+                    val url = item.optString("url")
+                    val audio = item.optString("audio")
+                    if (url.isBlank() || (audio != "sub" && audio != "lat")) return@mapNotNull null
+                    PlaybackSource(
+                        id = item.optString("id"),
+                        url = url,
+                        audio = audio,
+                        quality = item.optString("calidad", "Auto")
+                    )
+                }
+                runOnUiThread {
+                    sources = loadedSources
+                    val matching = sources.filter { it.audio == language }
+                    if (matching.isEmpty()) {
+                        showStatus(if (sources.isEmpty()) "Este episodio todavía no tiene fuentes activas" else "No hay fuente ${language.uppercase()} para este episodio")
+                        if (sources.isNotEmpty()) showSourcePicker()
+                    } else {
+                        val preferred = matching.firstOrNull()
+                        if (preferred != null) startSource(preferred, resumePositionMs)
+                        if (matching.size > 1) showSourcePicker()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    showStatus("Error consultando fuentes: ${error.message ?: "conexión"}")
+                }
+            }
+        }.start()
+    }
 
-        val escapedUrl = playerUrl
-            .replace("&", "&amp;")
-            .replace("\"", "&quot;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-        val iframeHtml = """
-            <!doctype html>
-            <html>
-            <head>
-                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-                <style>
-                    html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-                    iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#000}
-                </style>
-            </head>
-            <body>
-                <iframe src="$escapedUrl" width="100%" height="100%" frameborder="0"
-                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                    allowfullscreen></iframe>
-            </body>
-            </html>
-        """.trimIndent()
+    private fun startSource(source: PlaybackSource, resumePositionMs: Long? = null) {
+        selectedSource = source
+        sourceButton.text = source.quality
+        val mediaItem = MediaItem.Builder()
+            .setUri(source.url)
+            .setMimeType(MimeTypes.APPLICATION_M3U8)
+            .build()
+        player?.apply {
+            setMediaItem(mediaItem)
+            prepare()
+            seekTo(resumePositionMs ?: getSavedPosition(currentEpisodeIndex))
+            playWhenReady = true
+        }
         statusView.visibility = View.GONE
-        web.loadDataWithBaseURL("https://anikotoapi.site/", iframeHtml, "text/html", "UTF-8", null)
         scheduleControlsHide()
+    }
+
+    private fun showSourcePicker() {
+        val matching = sources.filter { it.audio == language }
+        if (matching.isEmpty()) {
+            showStatus("No hay servidores ${language.uppercase()} disponibles")
+            return
+        }
+        val labels = matching.map { it.label }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Elegir servidor")
+            .setItems(labels) { _, which ->
+                matching.getOrNull(which)?.let { source ->
+                    val position = player?.currentPosition ?: getSavedPosition(currentEpisodeIndex)
+                    startSource(source, position)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun populateEpisodeGrid() {
         episodeGrid.removeAllViews()
-        episodes.indices.chunked(4).forEach { rowIndices ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-            rowIndices.forEach { index ->
+        episodes.indices.chunked(4).forEach { indices ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            indices.forEach { index ->
                 val number = episodeNumber(index)
                 val button = Button(this).apply {
                     text = "Ep $number"
@@ -345,18 +317,13 @@ class PlayerActivity : AppCompatActivity() {
                         playEpisode(number)
                     }
                 }
-                val params = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                row.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                     setMargins(dp(4), dp(4), dp(4), dp(4))
-                }
-                row.addView(button, params)
+                })
             }
-            episodeGrid.addView(
-                row,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
+            episodeGrid.addView(row, LinearLayout.LayoutParams(
+                ViewGroupLayout.MATCH_PARENT, ViewGroupLayout.WRAP_CONTENT
+            ))
         }
     }
 
@@ -367,11 +334,8 @@ class PlayerActivity : AppCompatActivity() {
                 val button = row.getChildAt(buttonIndex) as? Button ?: continue
                 val index = rowIndex * 4 + buttonIndex
                 button.setBackgroundResource(
-                    if (index == currentEpisodeIndex) {
-                        R.drawable.glass_episode_selected_bg
-                    } else {
-                        R.drawable.glass_episode_bg
-                    }
+                    if (index == currentEpisodeIndex) R.drawable.glass_episode_selected_bg
+                    else R.drawable.glass_episode_bg
                 )
             }
         }
@@ -388,16 +352,27 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun episodeNumber(index: Int): Int {
         val episode = episodes.getOrNull(index) ?: return index + 1
-        for (key in arrayOf("episode", "episode_number", "number")) {
-            val value = episode.opt(key)
-            val number = when (value) {
-                is Number -> value.toInt()
-                is String -> value.toIntOrNull() ?: value.toDoubleOrNull()?.toInt()
-                else -> null
-            }
-            if (number != null && number > 0) return number
-        }
-        return index + 1
+        val value = episode.optDouble("numero", Double.NaN)
+        return if (!value.isNaN() && value > 0) value.toInt() else index + 1
+    }
+
+    private fun episodeIdForNumber(number: Int): String =
+        episodes.firstOrNull { episodeNumber(episodes.indexOf(it)) == number }?.optString("id").orEmpty()
+
+    private fun progressKey(episodeId: String): String = "progress:$seriesId:$episodeId"
+
+    private fun getSavedPosition(index: Int): Long {
+        val id = episodes.getOrNull(index)?.optString("id").orEmpty()
+        return getPreferences(MODE_PRIVATE).getInt(progressKey(id), 0).toLong() * 1000L
+    }
+
+    private fun saveProgress(clear: Boolean = false) {
+        if (currentEpisodeIndex !in episodes.indices) return
+        val id = episodes[currentEpisodeIndex].optString("id")
+        if (id.isBlank()) return
+        val exo = player ?: return
+        val position = if (clear) 0 else (exo.currentPosition / 1000L).toInt()
+        getPreferences(MODE_PRIVATE).edit().putInt(progressKey(id), position).apply()
     }
 
     private fun updateLanguageButton() {
@@ -411,7 +386,6 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showControls() {
-        if (fullscreenView != null) return
         controlsHandler.removeCallbacks(hideControlsTask)
         controlsVisible = true
         topBar.animate().cancel()
@@ -427,13 +401,13 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun scheduleControlsHide() {
         controlsHandler.removeCallbacks(hideControlsTask)
-        if (episodePanel.visibility != View.VISIBLE && !episodeInput.hasFocus() && fullscreenView == null) {
+        if (episodePanel.visibility != View.VISIBLE && !episodeInput.hasFocus()) {
             controlsHandler.postDelayed(hideControlsTask, CONTROLS_HIDE_DELAY_MS)
         }
     }
 
     private fun hideControlsIfAllowed() {
-        if (episodePanel.visibility == View.VISIBLE || episodeInput.hasFocus() || fullscreenView != null) return
+        if (episodePanel.visibility == View.VISIBLE || episodeInput.hasFocus()) return
         hideControls()
     }
 
@@ -459,26 +433,39 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    override fun onPause() {
+        saveProgress()
+        player?.pause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         controlsHandler.removeCallbacks(hideControlsTask)
+        controlsHandler.removeCallbacks(progressTask)
+        saveProgress()
+        playerView.player = null
+        player?.release()
+        player = null
         super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        when {
-            fullscreenView != null -> chromeClient.onHideCustomView()
-            episodePanel.visibility == View.VISIBLE -> {
-                episodePanel.visibility = View.GONE
-                episodesButton.text = "Episodios"
-                scheduleControlsHide()
-            }
-            else -> super.onBackPressed()
-        }
+        if (episodePanel.visibility == View.VISIBLE) {
+            episodePanel.visibility = View.GONE
+            episodesButton.text = "Episodios"
+            scheduleControlsHide()
+        } else super.onBackPressed()
+    }
+
+    private object ViewGroupLayout {
+        const val MATCH_PARENT = -1
+        const val WRAP_CONTENT = -2
     }
 
     companion object {
         private const val CONTROLS_HIDE_DELAY_MS = 3_500L
         private const val CONTROLS_FADE_DURATION_MS = 250L
+        private const val PROGRESS_SAVE_INTERVAL_MS = 10_000L
     }
 }
