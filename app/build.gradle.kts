@@ -8,7 +8,7 @@ android {
         buildConfig = true
     }
     namespace = "com.ejemplo.kurikuri"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.ejemplo.kurikuri"
