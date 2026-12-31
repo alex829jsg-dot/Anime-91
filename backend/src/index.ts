@@ -14,12 +14,6 @@ const app = Fastify({ logger: true, bodyLimit: 1_048_576, requestTimeout: 15_000
 await app.register(sensible);
 await app.register(cors, { origin: corsOrigins.length ? corsOrigins : false });
 await app.register(rateLimit, { max: 60, timeWindow: "1 minute" });
-app.addHook("onRequest", async (request, reply) => {
-  if (request.url.startsWith("/health")) return;
-  if (request.headers["x-internal-api-key"] !== env.INTERNAL_API_KEY) {
-    return reply.code(401).send({ error: "no_autorizado" });
-  }
-});
 await app.register(healthRoutes);
 await app.register(catalogRoutes);
 await app.register(searchRoutes);
