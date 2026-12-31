@@ -40,3 +40,14 @@ Las rutas de lectura `GET /api/*` son públicas y están limitadas por rate-limi
 
 ## Despliegue
 Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. No se ha desplegado: requiere infraestructura y secretos del propietario.
+
+
+## Android playback client
+
+The Android player uses Media3/ExoPlayer and calls the content API directly. Set the API's public URL when building the APK:
+
+```bash
+gradle assembleDebug -PCONTENT_API_BASE_URL=https://api.your-domain.example
+```
+
+The default Android build value is retained for compatibility with the existing app host. It must point to the deployed Fastify backend before the new playback endpoints can serve real episodes. Configure `PROVIDER_BASE_URL` and `MEDIA_ALLOWED_ORIGINS` on the backend with your own or licensed content API and media host.
