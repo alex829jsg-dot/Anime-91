@@ -4,6 +4,9 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
     namespace = "com.ejemplo.kurikuri"
     compileSdk = 34
 
@@ -13,6 +16,8 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        val contentApiUrl = providers.gradleProperty("CONTENT_API_BASE_URL").orElse("https://anikotoapi.site").get().replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "CONTENT_API_BASE_URL", "\"$contentApiUrl\"")
     }
 
     buildTypes {
