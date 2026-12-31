@@ -6,9 +6,10 @@ import { and, asc, eq } from "drizzle-orm";
 import { cached } from "../server/cache.js";
 import { assertAllowedMediaUrl } from "../server/security/url.js";
 import { env } from "../server/env.js";
+import { providers } from "../server/providers/providers.js";
 
 const episodeIdSchema = z.object({
-  id: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/i)
+  id: z.string().trim().min(1).max(300)
 });
 
 export async function episodeRoutes(app: FastifyInstance): Promise<void> {
@@ -18,6 +19,38 @@ export async function episodeRoutes(app: FastifyInstance): Promise<void> {
 
     const episodeId = parsed.data.id;
     const result = await cached("fuentes:" + episodeId, 60, async () => {
+      // Provider-backed episode IDs use the stable "providerKey:remoteSlug" form.
+      if (!/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(episodeId)) {
+        const separator = episodeId.indexOf(":");
+        if (separator < 1) return null;
+        const providerKey = episodeId.slice(0, separator);
+        const remoteSlug = episodeId.slice(separator + 1);
+        const provider = providers.find(item => item.key === providerKey);
+        if (!provider || !remoteSlug) return null;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), env.PROVIDER_TIMEOUT_MS);
+        try {
+          const remoteSources = await provider.servers(remoteSlug, controller.signal);
+          const fuentes = remoteSources.flatMap(source => {
+            try {
+              const upstream = assertAllowedMediaUrl(source.url);
+              const playbackUrl = new URL("/api/hls", env.PUBLIC_BASE_URL);
+              playbackUrl.searchParams.set("u", upstream.toString());
+              return [{
+                id: source.id,
+                url: playbackUrl.toString(),
+                audio: source.audio,
+                calidad: source.quality
+              }];
+            } catch {
+              return [];
+            }
+          });
+          return { fuentes };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
       const [episode] = await db
         .select({ id: episodes.id })
         .from(episodes)
