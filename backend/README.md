@@ -14,17 +14,19 @@ npm run typecheck
 npm run build
 npm run dev
 ```
-Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
+Crea la base PostgreSQL y aplica la migración `migrations/0001_initial.sql`.
 
 ## Variables
 - `DATABASE_URL`: conexión PostgreSQL.
 - `INTERNAL_API_KEY`: secreto de al menos 24 caracteres enviado en `x-internal-api-key`.
 - `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`: caché opcional.
 - `MEDIA_ALLOWED_ORIGINS`: orígenes HTTPS propios/autorizados para proxy HLS e imágenes.
-- `PROVIDER_BASE_URL`: API de contenido propio/licenciado; contrato en `src/server/providers/http-provider.ts`. El backend consulta `v1/anime/:slug`, `v1/anime/:slug/episodes` y `v1/episodes/:slug/servers` para alimentar el reproductor.
+- `PROVIDER_BASE_URL`: base URL de una API de contenido propia o licenciada que implemente exactamente el contrato del adaptador en `src/server/providers/http-provider.ts`.
 - `CORS_ORIGINS`: orígenes frontend permitidos.
 - `PUBLIC_BASE_URL`, `PORT`, `HOST`, `PROVIDER_TIMEOUT_MS`.
 - `TMDB_API_KEY`: reservado para integración TMDB; la búsqueda de metadatos actual usa AniList.
+
+No configures una API externa solo por conocer su dominio: primero hay que confirmar sus rutas, formato JSON, autenticación y permisos. El adaptador actual espera `v1/search?q=`, `v1/anime/:slug`, `v1/anime/:slug/episodes`, `v1/episodes/:slug/servers` y `v1/servers/:id/resolve`. Si el proveedor usa otro contrato, necesita un adaptador específico; no se deben inventar endpoints.
 
 ## API
 - `GET /health`
@@ -39,15 +41,13 @@ Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
 Las rutas de lectura `GET /api/*` son públicas y están limitadas por rate-limit para que la app Android no tenga que incluir un secreto compartido dentro del APK. Cualquier futura ruta que modifique datos debe exigir `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF. Para que un episodio se pueda reproducir, debe existir en `fuentes_media` una fuente habilitada con URL HTTPS alojada en un origen autorizado. El endpoint de fuentes filtra entradas inválidas y construye la URL pública de reproducción usando `PUBLIC_BASE_URL`. El cliente Android consulta estos endpoints públicos de solo lectura. Los IDs de episodios del proveedor se representan como `primary:remote-episode-slug` y se resuelven en el backend.
 
 ## Despliegue
-Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. No se ha desplegado: requiere infraestructura y secretos del propietario.
-
+Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. El backend no está desplegado automáticamente por este repositorio: requiere infraestructura y secretos del propietario.
 
 ## Android playback client
-
-The Android player uses Media3/ExoPlayer and calls the content API directly. Set the API's public URL when building the APK:
+El reproductor Android usa Media3/ExoPlayer y consulta el backend propio. Define la URL pública real del backend al generar el APK:
 
 ```bash
-gradle assembleDebug -PCONTENT_API_BASE_URL=https://api.your-domain.example
+gradle assembleDebug -PCONTENT_API_BASE_URL=https://api.tu-dominio.example
 ```
 
-The default Android build value is retained for compatibility with the existing app host. It must point to the deployed Fastify backend before the new playback endpoints can serve real episodes. Configure `PROVIDER_BASE_URL` and `MEDIA_ALLOWED_ORIGINS` on the backend with your own or licensed content API and media host.
+No hay un host de backend predeterminado: si se omite la propiedad, el reproductor muestra un error claro de configuración en vez de enviar peticiones de episodios a una API ajena que no implementa estas rutas. Configura `PROVIDER_BASE_URL` y `MEDIA_ALLOWED_ORIGINS` en el backend con una API de contenido y un host de medios propios o licenciados.
