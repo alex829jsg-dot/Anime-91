@@ -7,11 +7,14 @@
     android:background="#000000"
     android:fitsSystemWindows="true">
 
-    <WebView
-        android:id="@id/web"
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/player_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#000000" />
+        android:background="#000000"
+        app:use_controller="true"
+        app:resize_mode="fit"
+        app:show_buffering="when_playing" />
 
     <TextView
         android:id="@+id/player_status"
