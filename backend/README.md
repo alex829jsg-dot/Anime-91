@@ -21,7 +21,7 @@ Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
 - `INTERNAL_API_KEY`: secreto de al menos 24 caracteres enviado en `x-internal-api-key`.
 - `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`: caché opcional.
 - `MEDIA_ALLOWED_ORIGINS`: orígenes HTTPS propios/autorizados para proxy HLS e imágenes.
-- `PROVIDER_BASE_URL`: API de contenido propio/licenciado; contrato en `src/server/providers/http-provider.ts`.
+- `PROVIDER_BASE_URL`: API de contenido propio/licenciado; contrato en `src/server/providers/http-provider.ts`. El backend consulta `v1/anime/:slug`, `v1/anime/:slug/episodes` y `v1/episodes/:slug/servers` para alimentar el reproductor.
 - `CORS_ORIGINS`: orígenes frontend permitidos.
 - `PUBLIC_BASE_URL`, `PORT`, `HOST`, `PROVIDER_TIMEOUT_MS`.
 - `TMDB_API_KEY`: reservado para integración TMDB; la búsqueda de metadatos actual usa AniList.
@@ -36,7 +36,7 @@ Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
 - `GET /api/img?u=`
 - `GET /api/hls?u=`
 
-Todas las rutas `/api/*` requieren `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF. Para que un episodio se pueda reproducir, debe existir en `fuentes_media` una fuente habilitada con URL HTTPS alojada en un origen autorizado. El endpoint de fuentes filtra entradas inválidas y construye la URL pública de reproducción usando `PUBLIC_BASE_URL`. El cliente debe enviar `x-internal-api-key` en las peticiones API.
+Las rutas de lectura `GET /api/*` son públicas y están limitadas por rate-limit para que la app Android no tenga que incluir un secreto compartido dentro del APK. Cualquier futura ruta que modifique datos debe exigir `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF. Para que un episodio se pueda reproducir, debe existir en `fuentes_media` una fuente habilitada con URL HTTPS alojada en un origen autorizado. El endpoint de fuentes filtra entradas inválidas y construye la URL pública de reproducción usando `PUBLIC_BASE_URL`. El cliente Android consulta estos endpoints públicos de solo lectura. Los IDs de episodios del proveedor se representan como `primary:remote-episode-slug` y se resuelven en el backend.
 
 ## Despliegue
 Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. No se ha desplegado: requiere infraestructura y secretos del propietario.
