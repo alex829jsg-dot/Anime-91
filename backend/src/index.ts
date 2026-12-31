@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { timingSafeEqual } from "node:crypto";
+import * as Sentry from "@sentry/node";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -11,6 +12,10 @@ import { animeRoutes } from "./routes/anime.js";
 import { episodeRoutes } from "./routes/episodio.js";
 import { proxyRoutes } from "./routes/proxy.js";
 import { healthRoutes } from "./routes/health.js";
+
+if (env.SENTRY_DSN) {
+  Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV, tracesSampleRate: 0.1 });
+}
 
 const app = Fastify({ logger: true, bodyLimit: 1_048_576, requestTimeout: 15_000 });
 await app.register(sensible);
@@ -45,6 +50,7 @@ await app.register(proxyRoutes);
 app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "no_encontrado" }));
 app.setErrorHandler((error, request, reply) => {
   request.log.error({ err: error }, "request failed");
+  if (env.SENTRY_DSN) Sentry.captureException(error, { extra: { method: request.method, url: request.url } });
   if (!reply.sent) reply.code(500).send({ error: "no_disponible" });
 });
 await app.listen({ port: env.PORT, host: env.HOST });
