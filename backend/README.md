@@ -1,0 +1,42 @@
+# Kuri Kuri Content API
+
+Backend independiente para Kuri Kuri Android. El cliente consume únicamente rutas propias bajo `/api/*`. Diseñado para metadatos y vídeo alojado en infraestructura propia o con licencia. No incluye scrapers ni redistribución de fuentes de terceros.
+
+## Stack
+Node.js 20+, Fastify 5, TypeScript estricto, PostgreSQL, Drizzle ORM, Redis REST de Upstash opcional y AniList GraphQL para metadatos.
+
+## Desarrollo
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run typecheck
+npm run build
+npm run dev
+```
+Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
+
+## Variables
+- `DATABASE_URL`: conexión PostgreSQL.
+- `INTERNAL_API_KEY`: secreto de al menos 24 caracteres enviado en `x-internal-api-key`.
+- `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`: caché opcional.
+- `MEDIA_ALLOWED_ORIGINS`: orígenes HTTPS propios/autorizados para proxy HLS e imágenes.
+- `PROVIDER_BASE_URL`: API de contenido propio/licenciado; contrato en `src/server/providers/http-provider.ts`.
+- `CORS_ORIGINS`: orígenes frontend permitidos.
+- `PUBLIC_BASE_URL`, `PORT`, `HOST`, `PROVIDER_TIMEOUT_MS`.
+- `TMDB_API_KEY`: reservado para integración TMDB; la búsqueda de metadatos actual usa AniList.
+
+## API
+- `GET /health`
+- `GET /api/catalogo?genero=&pagina=`
+- `GET /api/buscar?q=`
+- `GET /api/anime/:id`
+- `GET /api/anime/:id/episodios`
+- `GET /api/episodio/:id/fuentes`
+- `GET /api/img?u=`
+- `GET /api/hls?u=`
+
+Todas las rutas `/api/*` requieren `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF.
+
+## Despliegue
+Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. No se ha desplegado: requiere infraestructura y secretos del propietario.
