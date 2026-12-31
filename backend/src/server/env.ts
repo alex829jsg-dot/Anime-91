@@ -9,6 +9,7 @@ const schema = z.object({
   UPSTASH_REDIS_REST_URL: z.string().url().optional().or(z.literal("")),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
   TMDB_API_KEY: z.string().optional(),
+  SENTRY_DSN: z.string().url().optional().or(z.literal("")),
   INTERNAL_API_KEY: z.string().min(24),
   MEDIA_ALLOWED_ORIGINS: z.string().default(""),
   PROVIDER_BASE_URL: z.string().url().optional(),
