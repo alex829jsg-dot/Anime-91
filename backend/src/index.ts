@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { timingSafeEqual } from "node:crypto";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -15,6 +16,26 @@ const app = Fastify({ logger: true, bodyLimit: 1_048_576, requestTimeout: 15_000
 await app.register(sensible);
 await app.register(cors, { origin: corsOrigins.length ? corsOrigins : false });
 await app.register(rateLimit, { max: 60, timeWindow: "1 minute" });
+
+// Every application API route is protected. Keep /health public for deployment probes.
+app.addHook("onRequest", async (request, reply) => {
+  if (!request.url.startsWith("/api/")) return;
+
+  const supplied = request.headers["x-internal-api-key"];
+  if (typeof supplied !== "string") {
+    return reply.code(401).send({ error: "no_autorizado" });
+  }
+
+  const expectedBuffer = Buffer.from(env.INTERNAL_API_KEY, "utf8");
+  const suppliedBuffer = Buffer.from(supplied, "utf8");
+  if (
+    suppliedBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(suppliedBuffer, expectedBuffer)
+  ) {
+    return reply.code(401).send({ error: "no_autorizado" });
+  }
+});
+
 await app.register(healthRoutes);
 await app.register(catalogRoutes);
 await app.register(searchRoutes);
