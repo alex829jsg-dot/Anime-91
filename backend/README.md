@@ -32,11 +32,11 @@ Crea la base PostgreSQL y aplica `migrations/0001_initial.sql`.
 - `GET /api/buscar?q=`
 - `GET /api/anime/:id`
 - `GET /api/anime/:id/episodios`
-- `GET /api/episodio/:id/fuentes`
+- `GET /api/episodio/:id/fuentes` — devuelve fuentes activas con `id`, `audio` (`sub`/`lat`), `calidad` y una URL de reproducción propia bajo `/api/hls`; nunca devuelve la URL upstream directamente.
 - `GET /api/img?u=`
 - `GET /api/hls?u=`
 
-Todas las rutas `/api/*` requieren `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF.
+Todas las rutas `/api/*` requieren `x-internal-api-key`. El proxy valida el origen contra `MEDIA_ALLOWED_ORIGINS` para reducir SSRF. Para que un episodio se pueda reproducir, debe existir en `fuentes_media` una fuente habilitada con URL HTTPS alojada en un origen autorizado. El endpoint de fuentes filtra entradas inválidas y construye la URL pública de reproducción usando `PUBLIC_BASE_URL`. El cliente debe enviar `x-internal-api-key` en las peticiones API.
 
 ## Despliegue
 Usa un servicio Node persistente en Railway u otro host compatible. Directorio raíz: `backend`; build: `npm run build`; start: `npm start`. Define las variables y aplica la migración antes de arrancar. No se ha desplegado: requiere infraestructura y secretos del propietario.
