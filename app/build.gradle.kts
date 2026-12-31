@@ -16,7 +16,15 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
-        val contentApiUrl = providers.gradleProperty("CONTENT_API_BASE_URL").orElse("https://anikotoapi.site").get().replace("\\", "\\\\").replace("\"", "\\\"")
+        // Never point playback at an unrelated public API by default.
+        // Set -PCONTENT_API_BASE_URL=https://<your-deployed-backend>.
+        val contentApiUrl = providers.gradleProperty("CONTENT_API_BASE_URL")
+            .orElse("")
+            .get()
+            .trim()
+            .trimEnd('/')
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
         buildConfigField("String", "CONTENT_API_BASE_URL", "\"$contentApiUrl\"")
     }
 
